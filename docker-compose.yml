@@ -1,0 +1,73 @@
+networks:
+  yugabyte-network:
+    driver: bridge
+
+volumes:
+  yb-node1-data:
+  yb-node2-data:
+  yb-node3-data:
+
+services:
+
+  yb-node1:
+    image: yugabytedb/yugabyte:latest
+    container_name: yb-node1
+    hostname: yb-node1
+    networks:
+      - yugabyte-network
+    ports:
+      - "7000:7000"
+      - "9000:9000"
+      - "15433:15433"
+      - "5433:5433"
+    volumes:
+      - yb-node1-data:/home/yugabyte/yb_data
+    command: >
+      bin/yugabyted start
+      --base_dir=/home/yugabyte/yb_data
+      --background=false
+    healthcheck:
+      test: ["CMD", "bin/yugabyted", "status", "--base_dir=/home/yugabyte/yb_data"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+
+  yb-node2:
+    image: yugabytedb/yugabyte:latest
+    container_name: yb-node2
+    hostname: yb-node2
+    networks:
+      - yugabyte-network
+    ports:
+      - "7001:7000"
+      - "9001:9000"
+    volumes:
+      - yb-node2-data:/home/yugabyte/yb_data
+    command: >
+      bin/yugabyted start
+      --base_dir=/home/yugabyte/yb_data
+      --join=yb-node1
+      --background=false
+    depends_on:
+      yb-node1:
+        condition: service_healthy
+
+  yb-node3:
+    image: yugabytedb/yugabyte:latest
+    container_name: yb-node3
+    hostname: yb-node3
+    networks:
+      - yugabyte-network
+    ports:
+      - "7002:7000"
+      - "9002:9000"
+    volumes:
+      - yb-node3-data:/home/yugabyte/yb_data
+    command: >
+      bin/yugabyted start
+      --base_dir=/home/yugabyte/yb_data
+      --join=yb-node1
+      --background=false
+    depends_on:
+      yb-node1:
+        condition: service_healthy
